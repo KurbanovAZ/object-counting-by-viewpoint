@@ -2,7 +2,7 @@
 
 А. З. Курбанов  
 Н. С. Тимощенко  
-Кафедра инженерной кибернетики НИТУ «МИСиС» · Москва, Россия
+Кафедра инфокоммуникационных технологий НИТУ «МИСиС» · Москва, Россия
 
 [Статья в PDF](article.pdf) · [Исходный текст](article.tex) · [Набор данных на Hugging Face](https://huggingface.co/datasets/Agashirin/object-counting-by-viewpoint) · [Разметка](experiments/main/metadata.csv) · [Предсказания](experiments/main/predictions.csv) · [Код и результаты](experiments/README.md)
 
