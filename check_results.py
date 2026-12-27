@@ -38,3 +38,23 @@ for m in models:
           sum(not x[0] and x[2] for x in right), "верно спереди и ошибка сверху",
           sum(x[0] and not x[2] for x in right))
 
+# В таблице III сравнивается одна и та же последовательность прогнозов.
+audit = read("audit.csv")
+previous = {row["image_id"]: row["count_v1"] for row in audit}
+assert len(audit) == len(previous) == 30
+assert all(index[row["image_id"]]["count"] == row["count_v11"] for row in audit)
+changed = sum(row["count_v1"] != row["count_v11"] for row in audit)
+assert changed == 5
+print(f"Проверено {len(audit)} кадров. Исправлено {changed}. "
+      f"Предел изменения точности {100 * changed / len(pred):.2f} п. п.")
+for m in models:
+    before = sum(r[m] == previous.get(r["image_id"], r["count"]) for r in pred)
+    after = sum(r[m] == r["count"] for r in pred)
+    assert abs(after - before) <= changed
+    print(f"{m:16} {before} -> {after}, изменение {100 * (after-before) / len(pred):+.2f} п. п.")
+
+# Для сравнения скоростей в таблице VI используются значения до округления.
+fps = {int(row["pixels"]): float(row["fps"]) for row in read("../cpu/speed.csv")
+       if row["model"] == "RF-DETR Nano"}
+print(f"Скорость RF-DETR Nano при переходе от 320 к 384 пикселям "
+      f"изменилась на {100 * (fps[384]/fps[320] - 1):+.2f} %.")
