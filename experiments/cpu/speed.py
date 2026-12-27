@@ -23,7 +23,7 @@ with (root/'speed.csv').open('w',newline='') as f:
 for r in records:print(r)
 for key,f in [('A','arial.ttf'),('B','arialbd.ttf')]:
     pdfmetrics.registerFont(TTFont(key,str(Path('C:/Windows/Fonts')/f)))
-c=canvas.Canvas(str(root/'speed.pdf'),pagesize=(250,136))
+c=canvas.Canvas(str(root/'speed.pdf'),pagesize=(250,136),invariant=True)
 c.setTitle('Подсчёт предметов с разных ракурсов | Скорость и точность подсчёта')
 ink='#192735'; rf='#005779'; yo='#aa4900'
 def label(x,y,t,col=ink,side='center',face='A',size=8):
@@ -46,8 +46,9 @@ for j,(x,y) in enumerate(pts):
     c.setFillColor(HexColor(rf if j else yo));c.setStrokeColor(HexColor('#ffffff'));c.setLineWidth(.6)
     if j:c.circle(x,y,3.0,fill=1)
     else:c.rect(x-3,y-3,6,6,fill=1)
-x,y=pts[0];label(x-6,y-2.5,'YOLO26n · 640',yo,'right','B')
-x,y=pts[2];label(x+6,y-2.5,'RF-DETR Nano · 384',rf,'left','B')
+x,y=pts[0];label(x-6,y-2.5,'Одностадийный · 640',yo,'right','B')
+x,y=pts[2];label(x+6,y-2.5,'Трансформерный · 384',rf,'left','B')
 x,y=pts[1];label(x+6,y-2.5,'320',rf,'left','B')
 x,y=pts[3];label(x-5,max(y-2.5,28),'448',rf,'right','B')
-c.save()
+c.save()
+
