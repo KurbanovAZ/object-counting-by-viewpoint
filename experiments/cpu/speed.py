@@ -21,34 +21,77 @@ with (root/'speed.csv').open('w',newline='') as f:
     w.writerow(['model','pixels','n','correct','mean_ms','fps','accuracy_pct','zeros','median_ms'])
     w.writerows(records)
 for r in records:print(r)
-for key,f in [('A','arial.ttf'),('B','arialbd.ttf')]:
+
+# Рисунок 6. Для каждого допустимого времени T знаменатель равен 600.
+# Неверные и опоздавшие ответы остаются в знаменателе.
+from bisect import bisect_right
+from math import ceil
+
+curves = {}
+for code in ('yo640', 'rf384'):
+    rows = [json.loads(line) for line in (root/(code+'.jsonl')).read_text().splitlines()]
+    correct_ms = sorted(r['ms'] for r in rows if r['pred'] == r['truth'])
+    assert all(r['ms'] >= 0 for r in rows)
+    curves[code] = correct_ms
+    print(code, 'верных ответов в срок из 600',
+          {ms: bisect_right(correct_ms, ms) for ms in (200, 400)})
+
+# Соответствие точек порогам времени определяется без округления.
+limit = 100 * ceil(max(max(times) for times in curves.values())/100)
+n = len(reference)
+for key, f in [('A','arial.ttf'),('B','arialbd.ttf')]:
     pdfmetrics.registerFont(TTFont(key,str(Path('C:/Windows/Fonts')/f)))
-c=canvas.Canvas(str(root/'speed.pdf'),pagesize=(250,136),invariant=True)
-c.setTitle('Подсчёт предметов с разных ракурсов | Скорость и точность подсчёта')
-ink='#192735'; rf='#005779'; yo='#aa4900'
+c = canvas.Canvas(str(root/'speed.pdf'),pagesize=(260,147),invariant=True)
+c.setTitle('Доля правильных ответов за отведённое время на центральном процессоре')
+ink, rf, yo = '#192735', '#005779', '#a94204'
 def label(x,y,t,col=ink,side='center',face='A',size=8):
-    c.setFillColor(HexColor(col));c.setFont(face,size)
+    c.setFillColor(HexColor(col))
+    c.setFont(face,size)
     {'center':c.drawCentredString,'left':c.drawString,'right':c.drawRightString}[side](x,y,t)
 def line(a,b,col,w=.45):
-    c.setStrokeColor(HexColor(col));c.setLineWidth(w);c.line(*a,*b)
-X=lambda f:20+f*17.3
-Y=lambda a:26+a*1.52
-label(0,127,'Доля точных ответов, %',side='left',face='B')
-label(132,1,'Скорость обработки, кадр/с',face='B')
-for i in [0,20,40,60]:
-    line((20,Y(i)),(245,Y(i)),'#c9d4db');label(16,Y(i)-2.5,str(i),side='right')
-for i in range(0,13,2):
-    line((X(i),23),(X(i),26),ink);label(X(i),13,str(i))
-line((20,26),(245,26),ink);line((20,26),(20,Y(60)),ink)
-pts=[(X(f),Y(a)) for _,_,_,_,_,f,a,*_ in records]
-for j in [1,2]:line(pts[j],pts[j+1],rf,1.05)
-for j,(x,y) in enumerate(pts):
-    c.setFillColor(HexColor(rf if j else yo));c.setStrokeColor(HexColor('#ffffff'));c.setLineWidth(.6)
-    if j:c.circle(x,y,3.0,fill=1)
-    else:c.rect(x-3,y-3,6,6,fill=1)
-x,y=pts[0];label(x-6,y-2.5,'Одностадийный · 640',yo,'right','B')
-x,y=pts[2];label(x+6,y-2.5,'Трансформерный · 384',rf,'left','B')
-x,y=pts[1];label(x+6,y-2.5,'320',rf,'left','B')
-x,y=pts[3];label(x-5,max(y-2.5,28),'448',rf,'right','B')
+    c.setStrokeColor(HexColor(col))
+    c.setLineWidth(w)
+    c.line(*a,*b)
+def X(ms):
+    return 17+232*ms/limit
+def Y(pct):
+    return 25+102*pct/60
+label(0,137,'Верно и вовремя, % от всех кадров',side='left',face='B',size=8.5)
+label(133,2.5,'Допустимое время на кадр, мс',face='B',size=8.5)
+for i in range(0,61,10):
+    line((17,Y(i)),(249,Y(i)),'#c8d4df')
+    label(13,Y(i)-2.55,str(i),side='right')
+for t in range(0,limit+1,100):
+    line((X(t),22),(X(t),25),ink)
+    label(X(t),14,str(t))
+for t in (200,400):
+    c.setDash(1.5,1.5)
+    line((X(t),25),(X(t),127),'#94a3b1',.65)
+    c.setDash()
+line((17,25),(249,25),ink)
+line((17,25),(17,127),ink)
+for code,col in [('yo640',yo),('rf384',rf)]:
+    times = curves[code]
+    path = c.beginPath()
+    path.moveTo(X(0),Y(0))
+    for i,t in enumerate(times):
+        path.lineTo(X(t),Y(100*i/n))
+        path.lineTo(X(t),Y(100*(i+1)/n))
+    path.lineTo(X(limit),Y(100*len(times)/n))
+    c.setStrokeColor(HexColor(col))
+    c.setLineWidth(1.4)
+    c.setLineJoin(1)
+    c.drawPath(path)
+    for ms in (200,400):
+        x,y=X(ms),Y(100*bisect_right(times,ms)/n)
+        c.setFillColor(HexColor(col))
+        c.setStrokeColor(HexColor('#ffffff'))
+        c.setLineWidth(.55)
+        if code=='yo640':
+            c.rect(x-2.4,y-2.4,4.8,4.8,stroke=1,fill=1)
+        else:
+            c.circle(x,y,2.65,stroke=1,fill=1)
+label(248,104,'Трансформерный',rf,'right','B')
+label(248,85,'Одностадийный',yo,'right','B')
 c.save()
 
